@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="../../../../../../../../microservice/eCommerceSolution.ProductsService/BusinessLogicLayer/BusinessLogicLayer.csproj" />
+  <Project Path="../../../../../../../../microservice/eCommerceSolution.ProductsService/DataAccessLayer/DataAccessLayer.csproj" />
+  <Project Path="../../../../../../../../microservice/eCommerceSolution.ProductsService/ProductsMicroservice.API/ProductsMicroservice.API.csproj" />
+</Solution>
