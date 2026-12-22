@@ -10,7 +10,6 @@
         "MYSQL_DATABASE": "ecommerceproductsdatabase",
         "MYSQL_USER": "root",
         "MYSQL_PASSWORD": "admin"
-
       },
       "dotnetRunMessages": true,
       "applicationUrl": "http://localhost:5152"
@@ -18,6 +17,7 @@
     "https": {
       "commandName": "Project",
       "launchBrowser": true,
+      "launchUrl": "swagger",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "MYSQL_HOST": "localhost",
@@ -27,8 +27,7 @@
         "MYSQL_PASSWORD": "admin"
       },
       "dotnetRunMessages": true,
-      "applicationUrl": "https://localhost:7045;http://localhost:5152",
-      "launchUrl": "swagger"
+      "applicationUrl": "https://localhost:7045;http://localhost:5152"
     },
     "IIS Express": {
       "commandName": "IISExpress",
@@ -54,5 +53,13 @@
       "useSSL": true
     }
   },
-  "$schema": "https://json.schemastore.org/launchsettings.json"
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "iisSettings": {
+    "windowsAuthentication": false,
+    "anonymousAuthentication": true,
+    "iisExpress": {
+      "applicationUrl": "http://localhost:59321/",
+      "sslPort": 44362
+    }
+  }
 }

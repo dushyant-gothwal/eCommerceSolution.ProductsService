@@ -3,7 +3,7 @@ using BusinessLogicLayer.DTO;
 using BusinessLogicLayer.ServiceContracts;
 using DataAccessLayer.Entities;
 using DataAccessLayer.RepositoryContracts;
-
+using eCommerce.ProductsService.BusinessLogicLayer.RabbitMQ;
 using FluentValidation;
 using FluentValidation.Results;
 using System.Linq.Expressions;
@@ -16,14 +16,16 @@ public class ProductsService : IProductsService
     private readonly IValidator<ProductUpdateRequest> _productUpdateRequestValidator;
     private readonly IMapper _mapper;
     private readonly IProductsRepository _productsRepository;
+    private readonly IRabbitMQPublisher _rabbitMQPublisher;
 
 
-    public ProductsService(IValidator<ProductAddRequest> productAddRequestValidator, IValidator<ProductUpdateRequest> productUpdateRequestValidator, IMapper mapper, IProductsRepository productsRepository)
+    public ProductsService(IValidator<ProductAddRequest> productAddRequestValidator, IValidator<ProductUpdateRequest> productUpdateRequestValidator, IMapper mapper, IProductsRepository productsRepository, IRabbitMQPublisher rabbitMQPublisher)
     {
         _productAddRequestValidator = productAddRequestValidator;
         _productUpdateRequestValidator = productUpdateRequestValidator;
         _mapper = mapper;
         _productsRepository = productsRepository;
+        _rabbitMQPublisher = rabbitMQPublisher;
     }
 
 
@@ -71,8 +73,50 @@ public class ProductsService : IProductsService
 
         //Attempt to delete product
         bool isDeleted = await _productsRepository.DeleteProduct(productID);
+
+        //TO DO: Add code for posting a message to the message queue that announces the consumers about the deleted product details
+
+        //Publish message of product.delete
+        if (isDeleted)
+        {
+            ProductDeletionMessage message = new ProductDeletionMessage(existingProduct.ProductID, existingProduct.ProductName);
+            //string routingKey = "product.delete";
+
+            var headers = new Dictionary<string, object>()
+      {
+        { "event", "product.delete" },
+        { "RowCount", 1 }
+      };
+
+            _rabbitMQPublisher.Publish(headers, message);
+        }
+
         return isDeleted;
     }
+
+    //public async Task<bool> DeleteProduct(Guid productID)
+    //{
+    //    Product? existingProduct = await _productsRepository.GetProductByCondition(temp => temp.ProductID == productID);
+
+    //    if (existingProduct == null)
+    //    {
+    //        return false;
+    //    }
+
+    //    //Attempt to delete product
+    //    bool isDeleted = await _productsRepository.DeleteProduct(productID);
+
+    //    //Publish message of product.delete
+    //    if (isDeleted)
+    //    {
+    //        ProductDeletionMessage message = new ProductDeletionMessage(existingProduct.ProductID, existingProduct.ProductName);
+    //        string routingKey = "product.delete";
+
+    //        _rabbitMQPublisher.Publish(routingKey, message);
+    //    }
+
+    //    return isDeleted;
+    //}
 
 
     public async Task<ProductResponse?> GetProductByCondition(Expression<Func<Product, bool>> conditionExpression)
@@ -107,6 +151,49 @@ public class ProductsService : IProductsService
     }
 
 
+    //public async Task<ProductResponse?> UpdateProduct(ProductUpdateRequest productUpdateRequest)
+    //{
+    //    Product? existingProduct = await _productsRepository.GetProductByCondition(temp => temp.ProductID == productUpdateRequest.ProductID);
+
+    //    if (existingProduct == null)
+    //    {
+    //        throw new ArgumentException("Invalid Product ID");
+    //    }
+
+
+    //    //Validate the product using Fluent Validation
+    //    ValidationResult validationResult = await _productUpdateRequestValidator.ValidateAsync(productUpdateRequest);
+
+    //    // Check the validation result
+    //    if (!validationResult.IsValid)
+    //    {
+    //        string errors = string.Join(", ", validationResult.Errors.Select(temp => temp.ErrorMessage)); //Error1, Error2, ...
+    //        throw new ArgumentException(errors);
+    //    }
+
+
+    //    //Map from ProductUpdateRequest to Product type
+    //    Product product = _mapper.Map<Product>(productUpdateRequest); //Invokes ProductUpdateRequestToProductMappingProfile
+    //                                                                  //Check if product name is changed
+    //    bool isProductNameChanged = productUpdateRequest.ProductName != existingProduct.ProductName;
+
+    //    Product? updatedProduct = await _productsRepository.UpdateProduct(product);
+
+    //    //Publish product.update.name message to the exchange
+    //    if (isProductNameChanged)
+    //    {
+    //        string routingKey = "product.update.name";
+    //        var message = new ProductNameUpdateMessage(product.ProductID, product.ProductName);
+
+    //        _rabbitMQPublisher.Publish<ProductNameUpdateMessage>(routingKey, message);
+    //    }
+
+    //    ProductResponse? updatedProductResponse = _mapper.Map<ProductResponse>(updatedProduct);
+
+    //    return updatedProductResponse;
+    //}
+
+
     public async Task<ProductResponse?> UpdateProduct(ProductUpdateRequest productUpdateRequest)
     {
         Product? existingProduct = await _productsRepository.GetProductByCondition(temp => temp.ProductID == productUpdateRequest.ProductID);
@@ -131,7 +218,27 @@ public class ProductsService : IProductsService
         //Map from ProductUpdateRequest to Product type
         Product product = _mapper.Map<Product>(productUpdateRequest); //Invokes ProductUpdateRequestToProductMappingProfile
 
+        //Check if product name is changed
+        bool isProductNameChanged = productUpdateRequest.ProductName != existingProduct.ProductName;
+
         Product? updatedProduct = await _productsRepository.UpdateProduct(product);
+
+
+        //Publish product.update.name message to the exchange
+        if (isProductNameChanged)
+        {
+            //string routingKey = "product.update.name";
+            var message = new ProductNameUpdateMessage(product.ProductID, product.ProductName);
+
+            var headers = new Dictionary<string, object>()
+      {
+        { "event", "product.update" },
+        { "field", "name" },
+        { "RowCount", 1 }
+      };
+            _rabbitMQPublisher.Publish<ProductNameUpdateMessage>(headers, message);
+        }
+
 
         ProductResponse? updatedProductResponse = _mapper.Map<ProductResponse>(updatedProduct);
 
